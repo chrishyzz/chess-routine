@@ -29,7 +29,8 @@ interface GameLogDraft {
   narrative_note: string;
 }
 
-const guestLogsKey = 'chess-routine-game-logs';
+// Guest logs used to be saved here. The key is only kept to clear out old ones.
+const legacyGuestLogsKey = 'chess-routine-game-logs';
 
 const categories = [
   {
@@ -83,23 +84,6 @@ const initialDraft: GameLogDraft = {
   focus_rating: 50,
   narrative_note: '',
 };
-
-function isGameLog(value: unknown): value is GameLog {
-  if (typeof value !== 'object' || value === null) return false;
-  const log = value as Record<string, unknown>;
-  return typeof log.id === 'string'
-    && typeof log.created_at === 'string'
-    && (typeof log.lichess_username === 'string' || log.lichess_username === null || log.lichess_username === undefined)
-    && (typeof log.lichess_url === 'string' || log.lichess_url === null)
-    && (log.game_result === 'Win' || log.game_result === 'Loss' || log.game_result === 'Draw' || log.game_result === null)
-    && typeof log.rating_opening === 'number'
-    && (typeof log.rating_middlegame === 'number' || log.rating_middlegame === null)
-    && (typeof log.rating_endgame === 'number' || log.rating_endgame === null)
-    && Array.isArray(log.mistake_tags)
-    && log.mistake_tags.every(tag => typeof tag === 'string')
-    && typeof log.focus_rating === 'number'
-    && (typeof log.narrative_note === 'string' || log.narrative_note === null);
-}
 
 function escapeCsvCell(value: string | number | null | undefined): string {
   const text = value == null ? '' : String(value);
@@ -177,12 +161,8 @@ export function GameAnalysisLog() {
 
       try {
         if (!lichessUsername) {
-          const storedLogs = localStorage.getItem(guestLogsKey);
-          const parsed: unknown = storedLogs ? JSON.parse(storedLogs) : [];
-          if (!Array.isArray(parsed) || !parsed.every(isGameLog)) {
-            throw new Error('Saved guest game logs have an invalid format.');
-          }
-          if (isMounted && loadSequence === currentLoad) setLogs(parsed);
+          localStorage.removeItem(legacyGuestLogsKey);
+          if (isMounted && loadSequence === currentLoad) setLogs([]);
           return;
         }
 
@@ -250,9 +230,7 @@ export function GameAnalysisLog() {
     };
     try {
       if (!lichessUsername) {
-        const updatedLogs = [log, ...logs];
-        localStorage.setItem(guestLogsKey, JSON.stringify(updatedLogs));
-        setLogs(updatedLogs);
+        setLogs(current => [log, ...current]);
       } else {
         const payload = {
           lichess_username: lichessUser?.username || null,
@@ -316,7 +294,7 @@ export function GameAnalysisLog() {
                 <p className="mt-1 text-sm text-gray-400">
                   {activeUsername
                     ? `Logging as @${activeUsername}`
-                    : 'Guest mode · game logs are saved on this device only'}
+                    : 'Guest mode · game logs are cleared when you refresh or leave'}
                 </p>
               </div>
               <div className="flex items-center gap-3">
