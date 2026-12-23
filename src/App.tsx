@@ -28,11 +28,15 @@ function App() {
     return <LoginPage />;
   }
 
-  if (currentView === 'about') {
-    return <About onBack={() => setCurrentView('dashboard')} />;
-  }
-
-  return <Dashboard onOpenAbout={() => setCurrentView('about')} />;
+  // The dashboard stays mounted behind About because guest data only lives in its state.
+  return (
+    <>
+      {currentView === 'about' && <About onBack={() => setCurrentView('dashboard')} />}
+      <div hidden={currentView === 'about'}>
+        <Dashboard onOpenAbout={() => setCurrentView('about')} />
+      </div>
+    </>
+  );
 }
 
 export default App;

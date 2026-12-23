@@ -68,7 +68,19 @@ function getLocalDateInputValue(): string {
   return `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
 }
 
-function NewProjectForm({ userId, onSuccess, onCancel }: { userId: string; onSuccess: () => void; onCancel: () => void }) {
+function NewProjectForm({
+  userId,
+  isGuest,
+  onSuccess,
+  onGuestCreate,
+  onCancel,
+}: {
+  userId: string;
+  isGuest: boolean;
+  onSuccess: () => void;
+  onGuestCreate: (project: Project) => void;
+  onCancel: () => void;
+}) {
   const [title, setTitle] = useState('');
   const [category, setCategory] = useState<StudyCategory>('Games & analysis');
   const [type, setType] = useState<ProjectType>('time');
@@ -96,6 +108,27 @@ function NewProjectForm({ userId, onSuccess, onCancel }: { userId: string; onSuc
         setError('Goal must be a positive number');
         return;
       }
+    }
+
+    if (isGuest) {
+      onGuestCreate({
+        id: `guest-project-${Date.now()}`,
+        userId: 'guest',
+        title: title.trim(),
+        category,
+        type,
+        unitName: type === 'progress' ? unitName.trim() : null,
+        goal: type === 'progress' ? Number(goal) : null,
+        currentProgress: type === 'progress' ? 0 : null,
+        totalTimeMinutes: 0,
+        createdAt: new Date().toISOString(),
+        archivedAt: null,
+        sortOrder: 0,
+        resourceUrl: resourceUrl.trim() || null,
+        isActive: true,
+      });
+      onSuccess();
+      return;
     }
 
     setIsSubmitting(true);
@@ -1044,10 +1077,12 @@ export function Projects({
         )}
       </div>
 
-      {!isGuest && showNewForm && (
+      {showNewForm && (
         <div className="mt-6">
           <NewProjectForm
             userId={userId}
+            isGuest={isGuest}
+            onGuestCreate={project => setProjects(current => [...current, project])}
             onSuccess={() => {
               setShowNewForm(false);
               void fetchProjects();
@@ -1058,15 +1093,13 @@ export function Projects({
         </div>
       )}
 
-      {!isGuest && (
-        <button
-          type="button"
-          onClick={() => setShowNewForm(!showNewForm)}
-          className="mt-6 text-sm text-gray-400 underline transition hover:text-gray-300"
-        >
-          {showNewForm ? 'Cancel' : '+ New Project'}
-        </button>
-      )}
+      <button
+        type="button"
+        onClick={() => setShowNewForm(!showNewForm)}
+        className="mt-6 text-sm text-gray-400 underline transition hover:text-gray-300"
+      >
+        {showNewForm ? 'Cancel' : '+ New Project'}
+      </button>
     </section>
   );
 }
