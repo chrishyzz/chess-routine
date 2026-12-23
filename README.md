@@ -29,7 +29,19 @@ Focus Mode configurations remain active across devices until the time-based dura
 
 Project active/backlog state is stored in `projects.is_active`; apply the corresponding migration in `supabase_migrations.sql` to existing Supabase databases.
 
-Game analysis logs are opened from the Post-game analysis button beside Focus Mode. Middlegame and endgame ratings can be marked N/a when those phases were not reached. When signed in to Lichess, the logger displays the username from the active OAuth session and inserts logs into `game_logs`; without a Lichess session, logs are saved locally on that device. Apply the `game_logs` migration in `supabase_migrations.sql` before using Supabase logging. Supabase does not validate the Lichess OAuth identity, so anyone with the public anon key can submit logs attributed to any username and read logs for any username. Do not include sensitive notes.
+Game analysis logs are opened from the Post-game analysis button beside Focus Mode. Middlegame and endgame ratings can be marked N/a when those phases were not reached. When signed in to Lichess, the logger displays the username from the active OAuth session and inserts logs into `game_logs`; without a Lichess session, logs are saved locally on that device. Apply the `game_logs` migration in `supabase_migrations.sql` before using Supabase logging.
+
+### Access control
+
+After the Lichess login, the app sends the Lichess token to the `lichess-login` Edge Function (`supabase/functions/lichess-login`). The function asks Lichess whose token it is and returns a Supabase sign-in for that account. Row Level Security then limits every table to rows belonging to the signed-in Lichess user.
+
+To set this up, in this order:
+
+1. Deploy the function with JWT verification off, since callers are not signed in to Supabase yet: `supabase functions deploy lichess-login --no-verify-jwt`
+2. Deploy the app
+3. Run the "Owner-only access" section at the end of `supabase_migrations.sql`
+
+In the Supabase dashboard, also turn off "Allow new users to sign up" under Authentication. The function can still create accounts.
 
 ## Lichess OAuth Setup
 
