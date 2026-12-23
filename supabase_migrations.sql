@@ -236,3 +236,73 @@ create policy "Users can delete their own game logs"
   using (auth.uid() = user_id);
 
 notify pgrst, 'reload schema';
+
+-- Owner-only access. Deploy supabase/functions/lichess-login and the matching
+-- app version first: after this, requests without a Supabase sign-in see nothing.
+-- The lichess-login function stores the verified Lichess id in app_metadata,
+-- which users cannot edit themselves.
+begin;
+
+-- Drop every existing policy: policies are combined with OR, so one leftover
+-- "allow all" policy would keep a table open.
+do $$
+declare
+  existing record;
+begin
+  for existing in
+    select tablename, policyname
+    from pg_policies
+    where schemaname = 'public'
+      and tablename in ('study_sessions', 'projects', 'goals', 'category_targets', 'focus_sprints', 'game_logs')
+  loop
+    execute format('drop policy %I on public.%I', existing.policyname, existing.tablename);
+  end loop;
+end $$;
+
+alter table public.study_sessions enable row level security;
+alter table public.projects enable row level security;
+alter table public.goals enable row level security;
+alter table public.category_targets enable row level security;
+alter table public.focus_sprints enable row level security;
+alter table public.game_logs enable row level security;
+
+create policy "Owner only" on public.study_sessions
+  for all to authenticated
+  using (user_id = (select auth.jwt() -> 'app_metadata' ->> 'lichess_id'))
+  with check (user_id = (select auth.jwt() -> 'app_metadata' ->> 'lichess_id'));
+
+create policy "Owner only" on public.projects
+  for all to authenticated
+  using (user_id = (select auth.jwt() -> 'app_metadata' ->> 'lichess_id'))
+  with check (user_id = (select auth.jwt() -> 'app_metadata' ->> 'lichess_id'));
+
+create policy "Owner only" on public.goals
+  for all to authenticated
+  using (user_id = (select auth.jwt() -> 'app_metadata' ->> 'lichess_id'))
+  with check (user_id = (select auth.jwt() -> 'app_metadata' ->> 'lichess_id'));
+
+create policy "Owner only" on public.category_targets
+  for all to authenticated
+  using (user_id = (select auth.jwt() -> 'app_metadata' ->> 'lichess_id'))
+  with check (user_id = (select auth.jwt() -> 'app_metadata' ->> 'lichess_id'));
+
+create policy "Owner only" on public.focus_sprints
+  for all to authenticated
+  using (user_id = (select auth.jwt() -> 'app_metadata' ->> 'lichess_id'))
+  with check (user_id = (select auth.jwt() -> 'app_metadata' ->> 'lichess_id'));
+
+-- Game logs store the display name; a Lichess id is that name in lower case.
+create policy "Owner only" on public.game_logs
+  for all to authenticated
+  using (lower(lichess_username) = (select auth.jwt() -> 'app_metadata' ->> 'lichess_id'))
+  with check (lower(lichess_username) = (select auth.jwt() -> 'app_metadata' ->> 'lichess_id'));
+
+revoke all on public.study_sessions, public.projects, public.goals,
+  public.category_targets, public.focus_sprints, public.game_logs from anon;
+
+alter function public.sync_study_session_project_category() set search_path = '';
+alter function public.sync_project_category_to_study_sessions() set search_path = '';
+
+commit;
+
+notify pgrst, 'reload schema';

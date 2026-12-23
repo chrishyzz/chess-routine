@@ -1,5 +1,6 @@
 import { HttpClient, LOCALSTORAGE_STATE, OAuth2AuthCodePKCE } from '@bity/oauth2-auth-code-pkce';
 import { createContext, useContext, ReactNode, useState, useEffect } from 'react';
+import { signInToSupabase, supabase } from './lib/supabase';
 
 const lichessHost = 'https://lichess.org';
 const scopes = ['email:read'];
@@ -80,6 +81,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             email: data.email || '',
             username: data.username || data.id,
           };
+          await signInToSupabase(authenticatedUser.id, token);
           setUser(authenticatedUser);
           setIsGuest(false);
           localStorage.setItem(sessionStorageKey, JSON.stringify({
@@ -124,6 +126,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch (err) {
       console.error('Logout error:', err);
     } finally {
+      await supabase.auth.signOut({ scope: 'local' });
       setUser(null);
       setIsGuest(false);
       setAccessToken(null);
